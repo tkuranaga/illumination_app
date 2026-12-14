@@ -50,7 +50,7 @@
         </div>
         <button class="next-game-btn" onclick="nextGame()">次のお題へ →</button>
     </div>
-    <div id="clear-overlay" class="clear-overlay">★ ティロリ♪ ポテトが揚がりました！（クリアおめでとう！） ★</div>
+    <div id="clear-overlay" class="clear-overlay"></div>
     <div class="main-content">
         <div class="grid-container" id="grid"></div>
         <div id="analyzer-panel" class="analyzer-panel">
@@ -149,6 +149,7 @@
 
                 if (data.mode === "game" && data.game) {
                     document.getElementById("game-title").textContent = data.game.title;
+                    document.getElementById("clear-overlay").textContent = `★ ティロリ♪ ${data.game.clear_message}（クリアおめでとう！） ★`;
                     document.getElementById("game-hint").textContent = "ヒント: " + data.game.hint;
                 }
                 data.lights.forEach((color, index) => {

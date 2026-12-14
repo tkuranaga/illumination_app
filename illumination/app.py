@@ -42,16 +42,19 @@ SPIRAL_ORDER = [
 
 GAMES = [
     {
+        "clear_message": "ポテトが揚がりました！",
         "title": "第1問：ポテトを揚げよう！（12, 13, 14番を yellow に！）",
         "hint": "真ん中の3つ（12番, 13番, 14番）を黄色（yellow）にしてティロリを鳴らそう！",
         "target": {12: "#eab308", 13: "#eab308", 14: "#eab308"}
     },
     {
+        "clear_message": "信号機が完成しました！",
         "title": "第2問：信号機を作ろう！（11番=青, 13番=黄, 15番=赤）",
         "hint": "11番を blue、13番を yellow、15番を red にしよう！",
         "target": {11: "#3b82f6", 13: "#eab308", 15: "#ef4444"}
     },
     {
+        "clear_message": "スマイルマークが完成しました！",
         "title": "第3問：黄色いスマイルマークを描こう！",
         "hint": "目（7, 9番）と口（16, 20, 22, 23, 24番）を yellow にしよう！",
         "target": {
@@ -120,6 +123,7 @@ def get_state():
         "game": {
             "title": current_game["title"],
             "hint": current_game["hint"],
+            "clear_message": current_game["clear_message"],
             "target": current_game["target"],
             "cleared": state["game_cleared"]
         }
