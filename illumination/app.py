@@ -3,11 +3,29 @@ from datetime import datetime
 import threading
 import time
 import random
+import socket
 
 app = Flask(__name__)
 
 NUM_LIGHTS = 25
 OFF_COLOR = "#334155"
+
+def get_local_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        try:
+            hostname = socket.gethostname()
+            ip = socket.gethostbyname(hostname)
+            if not ip.startswith("127."):
+                return ip
+        except Exception:
+            pass
+    return "127.0.0.1"
 
 state = {
     "mode": "basic",
@@ -110,7 +128,8 @@ def index():
 
 @app.route("/monitor")
 def monitor():
-    return render_template("monitor.html")
+    join_url = f"http://{get_local_ip()}:5000"
+    return render_template("monitor.html", join_url=join_url)
 
 @app.route("/api/state", methods=["GET"])
 def get_state():
@@ -197,6 +216,20 @@ def reset_lights():
     state["lights"] = [OFF_COLOR] * NUM_LIGHTS
     state["game_cleared"] = False
     return jsonify({"status": "ok"})
+
+
+import io
+import qrcode
+from flask import send_file
+
+@app.route("/qr.png")
+def qr_png():
+    join_url = f"http://{get_local_ip()}:5000"
+    img = qrcode.make(join_url)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return send_file(buf, mimetype="image/png")
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=False)

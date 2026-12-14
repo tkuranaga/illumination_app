@@ -28,12 +28,22 @@
         .log-time { color: #94a3b8; margin-right: 6px; }
         .log-ip { color: #facc15; font-weight: bold; margin-right: 6px; }
         .log-payload { color: #4ade80; }
+        .qr-box { position: fixed; right: 16px; bottom: 34px; background: #ffffff; color: #0f172a; padding: 10px 12px; border-radius: 12px; text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,0.6); z-index: 50; }
+        .qr-box-title { font-size: 0.8rem; font-weight: bold; color: #1e3a8a; margin-bottom: 4px; }
+        #qrcode { display: flex; justify-content: center; margin-bottom: 4px; }
+        .qr-box-url { font-size: 0.85rem; font-family: monospace; font-weight: bold; color: #0f172a; background: #e2e8f0; padding: 3px 6px; border-radius: 4px; }
         #debug-bar { font-size: 0.85rem; color: #94a3b8; text-align: right; margin-top: 6px; }
+    
+        .qr-box { position: fixed; right: 16px; bottom: 36px; background: #ffffff; color: #0f172a; padding: 10px; border-radius: 12px; text-align: center; box-shadow: 0 4px 16px rgba(0,0,0,0.6); z-index: 50; }
+        .qr-box img { width: 120px; height: 120px; display: block; margin: 0 auto 4px auto; }
+        .qr-box-title { font-size: 0.78rem; font-weight: bold; color: #1e3a8a; }
+        .qr-box-url { font-size: 0.75rem; font-family: monospace; font-weight: bold; color: #334155; }
+
     </style>
 </head>
 <body>
     <div class="header-bar">
-        <div class="header-title">みんなで点灯！イルミネーション</div>
+        <div class="header-title">[LED] みんなで点灯！イルミネーション</div>
         <div class="mode-buttons">
             <button id="btn-basic" class="mode-btn active" onclick="setMode('basic')">基本モード</button>
             <button id="btn-analyzer" class="mode-btn" onclick="setMode('analyzer')">モード1: プロアナ</button>
@@ -58,6 +68,18 @@
             <div id="log-list" class="log-list"></div>
         </div>
     </div>
+    <div class="qr-box">
+        <div class="qr-box-title">スマホ・タブレット参加URL</div>
+        <div id="qrcode"></div>
+        <div class="qr-box-url" id="join-url-text">{{ join_url }}</div>
+    </div>
+    
+    <div class="qr-box">
+        <div class="qr-box-title">スマホ・タブレット参加</div>
+        <img src="/qr.png" alt="参加QRコード">
+        <div class="qr-box-url">{{ join_url }}</div>
+    </div>
+
     <div id="debug-bar">サーバー接続待機中...</div>
     <script>
         const grid = document.getElementById("grid");
@@ -116,6 +138,7 @@
             div.textContent = i;
             grid.appendChild(div);
         }
+
         async function setMode(mode) {
             await fetch("/api/mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: mode }) });
             fetchState();
