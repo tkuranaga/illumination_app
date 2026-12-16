@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>全体モニター - イルミネーション</title>
+    <style>
+        body { font-family: sans-serif; background-color: #090d16; color: #f8fafc; margin: 0; padding: 15px; display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; }
+        .header-bar { display: flex; justify-content: space-between; align-items: center; background-color: #1e293b; padding: 10px 20px; border-radius: 12px; margin-bottom: 12px; }
+        .header-title { font-size: 1.4rem; font-weight: bold; }
+        .mode-buttons { display: flex; gap: 8px; }
+        .mode-btn { background-color: #334155; color: #cbd5e1; border: 2px solid transparent; padding: 8px 16px; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; }
+        .mode-btn.active { background-color: #2563eb; color: white; border-color: #60a5fa; }
+        .reset-btn { background-color: #dc2626; color: white; border: none; padding: 8px 14px; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; margin-left: 10px; }
+        .game-banner { display: none; background-color: #1e1b4b; border: 2px solid #6366f1; padding: 12px 20px; border-radius: 12px; margin-bottom: 12px; justify-content: space-between; align-items: center; }
+        .game-title { font-size: 1.4rem; font-weight: bold; color: #fde047; }
+        .game-hint { font-size: 1.1rem; color: #e0e7ff; margin-top: 4px; }
+        .next-game-btn { background-color: #4f46e5; color: white; border: none; padding: 10px 18px; border-radius: 8px; font-size: 1.05rem; font-weight: bold; cursor: pointer; }
+        .clear-overlay { display: none; background-color: #15803d; color: #fef08a; font-size: 1.8rem; font-weight: bold; text-align: center; padding: 12px; border-radius: 12px; margin-bottom: 12px; }
+        .main-content { display: flex; flex: 1; gap: 20px; justify-content: center; align-items: center; min-height: 0; }
+        .grid-container { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; width: 520px; height: 520px; background-color: #1e293b; padding: 20px; border-radius: 24px; box-sizing: border-box; flex-shrink: 0; }
+        .light-bulb { border-radius: 50%; background-color: #334155; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.6rem; color: rgba(255, 255, 255, 0.9); text-shadow: 1px 1px 4px rgba(0,0,0,0.9); border: 5px solid transparent; box-sizing: border-box; }
+        .analyzer-panel { display: none; flex: 1; height: 520px; background-color: #020617; border: 2px solid #334155; border-radius: 16px; padding: 16px; box-sizing: border-box; flex-direction: column; font-family: monospace; }
+        .analyzer-header { color: #38bdf8; font-size: 1.15rem; font-weight: bold; border-bottom: 1px solid #334155; padding-bottom: 8px; margin-bottom: 8px; }
+        .log-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+        .log-item { background-color: #0f172a; border-left: 4px solid #22c55e; padding: 6px 10px; font-size: 1rem; color: #e2e8f0; }
+        .log-time { color: #94a3b8; margin-right: 6px; }
+        .log-ip { color: #facc15; font-weight: bold; margin-right: 6px; }
+        .log-payload { color: #4ade80; }
+        #debug-bar { font-size: 0.85rem; color: #94a3b8; text-align: right; margin-top: 6px; }
+    </style>
+</head>
+<body>
+    <div class="header-bar">
+        <div class="header-title">みんなで点灯！イルミネーションゲーム</div>
+        <div class="mode-buttons">
+            <button id="btn-basic" class="mode-btn active" onclick="setMode('basic')">基本モード</button>
+            <button id="btn-analyzer" class="mode-btn" onclick="setMode('analyzer')">モード1: プロアナ</button>
+            <button id="btn-game" class="mode-btn" onclick="setMode('game')">モード2: 協力ゲーム</button>
+            <button class="reset-btn" onclick="resetAll()">全消灯</button>
+        </div>
+    </div>
+    <div id="game-banner" class="game-banner">
+        <div>
+            <div id="game-title" class="game-title">お題読み込み中...</div>
+            <div id="game-hint" class="game-hint"></div>
+        </div>
+        <button class="next-game-btn" onclick="nextGame()">次のお題へ ?</button>
+    </div>
+    <div id="clear-overlay" class="clear-overlay">クリアおめでとうございます！全員の力で完成しました！</div>
+    <div class="main-content">
+        <div class="grid-container" id="grid"></div>
+        <div id="analyzer-panel" class="analyzer-panel">
+            <div class="analyzer-header">ネットワーク通信モニター（パケット解析）</div>
+            <div id="log-list" class="log-list"></div>
+        </div>
+    </div>
+    <div id="debug-bar">サーバー接続待機中...</div>
+    <script>
+        const grid = document.getElementById("grid");
+        const debugBar = document.getElementById("debug-bar");
+        for (let i = 1; i <= 25; i++) {
+            const div = document.createElement("div");
+            div.className = "light-bulb";
+            div.id = "light-" + i;
+            div.textContent = i;
+            grid.appendChild(div);
+        }
+        async function setMode(mode) {
+            await fetch("/api/mode", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: mode }) });
+            fetchState();
+        }
+        async function nextGame() {
+            await fetch("/api/game/next", { method: "POST" });
+            fetchState();
+        }
+        async function resetAll() {
+            await fetch("/api/reset", { method: "POST" });
+            fetchState();
+        }
+        async function fetchState() {
+            try {
+                const res = await fetch("/api/state");
+                const data = await res.json();
+                debugBar.textContent = "サーバー接続正常（現在モード: " + data.mode + "）";
+                document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+                const activeBtn = document.getElementById("btn-" + data.mode);
+                if (activeBtn) activeBtn.classList.add("active");
+                document.getElementById("analyzer-panel").style.display = (data.mode === "analyzer") ? "flex" : "none";
+                document.getElementById("game-banner").style.display = (data.mode === "game") ? "flex" : "none";
+                document.getElementById("clear-overlay").style.display = (data.mode === "game" && data.game && data.game.cleared) ? "block" : "none";
+                if (data.mode === "game" && data.game) {
+                    document.getElementById("game-title").textContent = data.game.title;
+                    document.getElementById("game-hint").textContent = "ヒント: " + data.game.hint;
+                }
+                data.lights.forEach((color, index) => {
+                    const pos = index + 1;
+                    const bulb = document.getElementById("light-" + pos);
+                    if (!bulb) return;
+                    bulb.style.backgroundColor = color;
+                    bulb.style.boxShadow = (color !== "#334155") ? `0 0 20px ${color}` : "none";
+                    if (data.mode === "game" && data.game && data.game.target && data.game.target[String(pos)]) {
+                        bulb.style.border = `5px dashed ${data.game.target[String(pos)]}`;
+                    } else {
+                        bulb.style.border = "5px solid transparent";
+                    }
+                });
+                if (data.mode === "analyzer" && data.logs) {
+                    document.getElementById("log-list").innerHTML = data.logs.map(log => `<div class="log-item"><span class="log-time">[${log.time}]</span> <span class="log-ip">送信元:${log.ip}</span> <span>${log.method}</span> ? <span class="log-payload">${log.payload}</span></div>`).join("");
+                }
+            } catch (e) {
+                debugBar.textContent = "通信エラー: " + e.message;
+            }
+        }
+        setInterval(fetchState, 400);
+        fetchState();
+    </script>
+</body>
+</html>

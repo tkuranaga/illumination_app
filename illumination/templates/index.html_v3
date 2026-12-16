@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>みんなで点灯！イルミネーション</title>
+    <style>
+        body { font-family: sans-serif; background-color: #0f172a; color: #f8fafc; margin: 0; padding: 15px; display: flex; flex-direction: column; align-items: center; }
+        h1 { font-size: 1.3rem; margin: 5px 0 10px 0; text-align: center; }
+        .status-banner { display: none; width: 100%; max-width: 500px; background-color: #1e1b4b; border: 2px solid #6366f1; padding: 10px 15px; border-radius: 10px; margin-bottom: 12px; box-sizing: border-box; text-align: center; }
+        .status-banner-title { font-weight: bold; color: #fde047; font-size: 1.05rem; }
+        .status-banner-sub { font-size: 0.9rem; color: #e0e7ff; margin-top: 3px; }
+        .grid-container { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: 100%; max-width: 340px; background-color: #1e293b; padding: 12px; border-radius: 16px; margin-bottom: 12px; }
+        .light-bulb { aspect-ratio: 1; border-radius: 50%; background-color: #334155; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1rem; color: rgba(255, 255, 255, 0.9); border: 3px solid transparent; transition: background-color 0.15s; }
+        .control-panel { width: 100%; max-width: 500px; background-color: #1e293b; padding: 15px; border-radius: 16px; box-sizing: border-box; }
+        .preset-buttons { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+        .preset-btn { background-color: #475569; color: white; border: none; padding: 8px 10px; border-radius: 8px; font-size: 0.85rem; cursor: pointer; }
+        .preset-potato { background-color: #ca8a04; color: white; font-weight: bold; }
+        .symbol-bar { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; }
+        .symbol-bar span { font-size: 0.85rem; color: #cbd5e1; }
+        .sym-btn { background-color: #334155; color: #38bdf8; border: 1px solid #475569; padding: 6px 12px; border-radius: 6px; font-size: 1.1rem; font-weight: bold; cursor: pointer; }
+        textarea { width: 100%; height: 115px; background-color: #0f172a; color: #22c55e; font-family: monospace; font-size: 1.1rem; padding: 10px; border: 2px solid #475569; border-radius: 8px; box-sizing: border-box; }
+        .color-guide { font-size: 0.85rem; color: #cbd5e1; margin: 8px 0 12px 0; line-height: 1.4; }
+        .run-btn { width: 100%; background-color: #2563eb; color: white; border: none; padding: 14px; font-size: 1.2rem; font-weight: bold; border-radius: 10px; cursor: pointer; }
+        #status-msg { margin-top: 10px; font-size: 0.95rem; min-height: 1.4em; text-align: center; font-weight: bold; }
+        .msg-ok { color: #4ade80; }
+        .msg-err { color: #f87171; }
+    </style>
+</head>
+<body>
+    <h1>[LED] みんなで点灯！イルミネーション</h1>
+    <div id="status-banner" class="status-banner">
+        <div id="banner-title" class="status-banner-title"></div>
+        <div id="banner-sub" class="status-banner-sub"></div>
+    </div>
+    <div class="grid-container" id="grid"></div>
+    <div class="control-panel">
+        <div class="preset-buttons">
+            <button class="preset-btn" onclick="loadPreset(1)">見本1: 1つ光らせる</button>
+            <button class="preset-btn" onclick="loadPreset(2)">見本2: 繰り返し(for)</button>
+            <button class="preset-btn preset-potato" onclick="loadPreset(3)">★ 見本3: ティロリ演出</button>
+        </div>
+        <div class="symbol-bar">
+            <span>記号入力:</span>
+            <button class="sym-btn" onclick="insertText('(')">(</button>
+            <button class="sym-btn" onclick="insertText(')')">)</button>
+            <button class="sym-btn" onclick="insertText('&quot;')">"</button>
+            <button class="sym-btn" onclick="insertText(';')">;</button>
+            <button class="sym-btn" onclick="insertText('{')">{</button>
+            <button class="sym-btn" onclick="insertText('}')">}</button>
+        </div>
+        <textarea id="code-input" spellcheck="false">light(1, "red");&#10;tirori();</textarea>
+        <div class="color-guide">
+            <b>命令:</b> light(場所, "色"); ／ tirori(); （モニターから音が鳴る！）<br>
+            <b>色:</b> red, blue, green, yellow, purple, pink, cyan, white, off
+        </div>
+        <button class="run-btn" onclick="runUserCode()">? プログラムを実行</button>
+        <div id="status-msg"></div>
+    </div>
+    <script>
+        const grid = document.getElementById("grid");
+        const codeInput = document.getElementById("code-input");
+        const statusMsg = document.getElementById("status-msg");
+
+        for (let i = 1; i <= 25; i++) {
+            const div = document.createElement("div");
+            div.className = "light-bulb";
+            div.id = "light-" + i;
+            div.textContent = i;
+            grid.appendChild(div);
+        }
+
+        async function fetchState() {
+            try {
+                const res = await fetch("/api/state");
+                const data = await res.json();
+                const banner = document.getElementById("status-banner");
+                if (data.mode === "game") {
+                    banner.style.display = "block";
+                    document.getElementById("banner-title").textContent = data.game.cleared ? "★ ティロリ♪ クリアおめでとう！" : data.game.title;
+                    document.getElementById("banner-sub").textContent = data.game.hint;
+                } else if (data.mode === "analyzer") {
+                    banner.style.display = "block";
+                    document.getElementById("banner-title").textContent = ">> 通信解析モード中";
+                    document.getElementById("banner-sub").textContent = "実行すると前のモニターに通信データが表示されます！";
+                } else if (data.mode === "demo") {
+                    banner.style.display = "block";
+                    document.getElementById("banner-title").textContent = "★ デモモード自動再生中";
+                    document.getElementById("banner-sub").textContent = "「プログラムを実行」を押すと自分で操作できます！";
+                } else {
+                    banner.style.display = "none";
+                }
+                data.lights.forEach((color, index) => {
+                    const pos = index + 1;
+                    const bulb = document.getElementById("light-" + pos);
+                    bulb.style.backgroundColor = color;
+                    if (data.mode === "game" && data.game.target[String(pos)]) {
+                        bulb.style.border = `3px dashed ${data.game.target[String(pos)]}`;
+                    } else {
+                        bulb.style.border = "3px solid transparent";
+                    }
+                });
+            } catch (e) { console.error(e); }
+        }
+        setInterval(fetchState, 250);
+        fetchState();
+
+        async function light(pos, color) {
+            const res = await fetch("/api/light", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pos: pos, color: color }) });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.message);
+            await fetchState();
+        }
+        async function tirori() {
+            await fetch("/api/tirori", { method: "POST" });
+        }
+        function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+        async function runUserCode() {
+            statusMsg.textContent = "送信中...";
+            statusMsg.className = "";
+            try {
+                const formattedCode = codeInput.value
+                    .replace(/(?<!await\s+)light\s*\(/g, "await light(")
+                    .replace(/(?<!await\s+)tirori\s*\(/g, "await tirori(")
+                    .replace(/(?<!await\s+)sleep\s*\(/g, "await sleep(");
+                const asyncFunc = new Function("light", "tirori", "sleep", `return (async () => { ${formattedCode} })();`);
+                await asyncFunc(light, tirori, sleep);
+                statusMsg.textContent = "[OK] 送信完了！";
+                statusMsg.className = "msg-ok";
+            } catch (err) {
+                statusMsg.textContent = "[エラー] " + err.message;
+                statusMsg.className = "msg-err";
+            }
+        }
+
+        function loadPreset(step) {
+            if (step === 1) codeInput.value = 'light(1, "red");\ntirori();';
+            else if (step === 2) codeInput.value = 'for (let i = 1; i <= 10; i++) {\n  light(i, "green");\n  sleep(150);\n}';
+            else if (step === 3) codeInput.value = 'tirori();\nfor (let i = 11; i <= 15; i++) {\n  light(i, "yellow");\n  sleep(180);\n}';
+            statusMsg.textContent = "";
+        }
+
+        function insertText(str) {
+            const start = codeInput.selectionStart;
+            const end = codeInput.selectionEnd;
+            codeInput.value = codeInput.value.substring(0, start) + str + codeInput.value.substring(end);
+            codeInput.selectionStart = codeInput.selectionEnd = start + str.length;
+            codeInput.focus();
+        }
+    </script>
+</body>
+</html>
