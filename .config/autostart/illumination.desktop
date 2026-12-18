@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Illumination AutoStart
+Exec=/home/iot/illumination/start_illumination.sh
+Terminal=false

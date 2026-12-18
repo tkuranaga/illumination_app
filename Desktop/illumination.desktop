@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=みんなで点灯！イルミネーション
+Comment=サーバー起動＆全体モニター画面を開く
+Exec=/home/iot/illumination/start_illumination.sh
+Icon=applications-games
+Terminal=false
+Categories=Education;
