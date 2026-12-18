@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>micro:bit 無線メッセージデモ</title>
+    <style>
+        body { font-family: sans-serif; background-color: #0f172a; color: #f8fafc; margin: 0; padding: 15px; display: flex; flex-direction: column; align-items: center; }
+        h1 { font-size: 1.35rem; margin: 10px 0 15px 0; text-align: center; }
+        .control-panel { width: 100%; max-width: 500px; background-color: #1e293b; padding: 18px; border-radius: 16px; box-sizing: border-box; }
+        .preset-buttons { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+        .preset-btn { background-color: #475569; color: white; border: none; padding: 10px 12px; border-radius: 8px; font-size: 0.9rem; cursor: pointer; }
+        .symbol-bar { display: flex; gap: 6px; margin-bottom: 10px; align-items: center; }
+        .symbol-bar span { font-size: 0.85rem; color: #cbd5e1; }
+        .sym-btn { background-color: #334155; color: #38bdf8; border: 1px solid #475569; padding: 6px 12px; border-radius: 6px; font-size: 1.1rem; font-weight: bold; cursor: pointer; }
+        textarea { width: 100%; height: 120px; background-color: #0f172a; color: #4ade80; font-family: monospace; font-size: 1.15rem; padding: 12px; border: 2px solid #475569; border-radius: 8px; box-sizing: border-box; }
+        .guide { font-size: 0.85rem; color: #cbd5e1; margin: 10px 0 15px 0; line-height: 1.5; }
+        .run-btn { width: 100%; background-color: #16a34a; color: white; border: none; padding: 15px; font-size: 1.2rem; font-weight: bold; border-radius: 10px; cursor: pointer; }
+        #status-msg { margin-top: 12px; font-size: 1rem; min-height: 1.4em; text-align: center; font-weight: bold; }
+        .msg-ok { color: #4ade80; }
+        .msg-err { color: #f87171; }
+    </style>
+</head>
+<body>
+    <h1>micro:bit 無線メッセージ送信</h1>
+    <div class="control-panel">
+        <div class="preset-buttons">
+            <button class="preset-btn" onclick="loadPreset(1)">見本1: ハートを出す</button>
+            <button class="preset-btn" onclick="loadPreset(2)">見本2: 文字を流す</button>
+            <button class="preset-btn" onclick="loadPreset(3)">見本3: アニメーション</button>
+        </div>
+        <div class="symbol-bar">
+            <span>記号入力:</span>
+            <button class="sym-btn" onclick="insertText('(')">(</button>
+            <button class="sym-btn" onclick="insertText(')')">)</button>
+            <button class="sym-btn" onclick="insertText('&quot;')">"</button>
+            <button class="sym-btn" onclick="insertText(';')">;</button>
+        </div>
+        <textarea id="code-input" spellcheck="false">showIcon("HEART");</textarea>
+        <div class="guide">
+            <b>使えるアイコン:</b> "HEART"(ハート), "SMILE"(笑顔), "STAR"(星), "MUSIC"(音符), "CLEAR"(消す)<br>
+            <b>文字表示:</b> showText("HELLO"); （英数字のみ）
+        </div>
+        <button class="run-btn" onclick="runUserCode()">電波で送信する！</button>
+        <div id="status-msg"></div>
+    </div>
+
+    <script>
+        const codeInput = document.getElementById("code-input");
+        const statusMsg = document.getElementById("status-msg");
+
+        async function sendToMicrobit(type, value) {
+            const res = await fetch("/api/send", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ type: type, value: value })
+            });
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.message);
+        }
+
+        async function showIcon(name) { await sendToMicrobit("ICON", name.toUpperCase()); }
+        async function showText(text) { await sendToMicrobit("TEXT", text); }
+        function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+        async function runUserCode() {
+            statusMsg.textContent = "送信中...";
+            statusMsg.className = "";
+            try {
+                const formatted = codeInput.value
+                    .replace(/(?<!await\s+)showIcon\s*\(/g, "await showIcon(")
+                    .replace(/(?<!await\s+)showText\s*\(/g, "await showText(")
+                    .replace(/(?<!await\s+)sleep\s*\(/g, "await sleep(");
+                const fn = new Function("showIcon", "showText", "sleep", `return (async () => { ${formatted} })();`);
+                await fn(showIcon, showText, sleep);
+                statusMsg.textContent = "micro:bitに送信しました！";
+                statusMsg.className = "msg-ok";
+            } catch (err) {
+                statusMsg.textContent = "エラー: " + err.message;
+                statusMsg.className = "msg-err";
+            }
+        }
+
+        function loadPreset(step) {
+            if (step === 1) codeInput.value = 'showIcon("HEART");';
+            else if (step === 2) codeInput.value = 'showText("HELLO!");';
+            else if (step === 3) codeInput.value = 'showIcon("HEART");\nsleep(1000);\nshowIcon("SMILE");\nsleep(1000);\nshowIcon("STAR");';
+            statusMsg.textContent = "";
+        }
+
+        function insertText(str) {
+            const start = codeInput.selectionStart;
+            const end = codeInput.selectionEnd;
+            codeInput.value = codeInput.value.substring(0, start) + str + codeInput.value.substring(end);
+            codeInput.selectionStart = codeInput.selectionEnd = start + str.length;
+            codeInput.focus();
+        }
+    </script>
+</body>
+</html>
